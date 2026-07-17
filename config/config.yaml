@@ -1,12 +1,12 @@
 bot:
   # Owner ID of your account (can't be same as bot's ID)
   owner_id: 272402839874174976
-  
+
   # Prefix you want bot commands to be triggered with
   prefix: "/"
-  
+
   # The word(s) you want the AI to respond to
-  trigger: "John, Jon"
+  trigger: "siri, hey siri"
 
   # Fallback language used until there's enough text to auto-detect one.
   # Short/ambiguous messages (e.g. "tg", "ok") keep this instead of guessing.
@@ -15,16 +15,16 @@ bot:
 
   # Models to use from Groq (will fallback to next on rate limit)
   groq_models:
-    - "llama-3.3-70b-versatile" 
+    - "llama-3.3-70b-versatile"
     - "meta-llama/llama-4-scout-17b-16e-instruct"
     - "openai/gpt-oss-20b"
-  
+
   # Model used for image description (must support vision)
   groq_image_model: "meta-llama/llama-4-scout-17b-16e-instruct"
 
   # Model used for voice transcription
   groq_whisper_model: "whisper-large-v3-turbo"
-  
+
   # TTS voice settings
   tts:
     enabled: false
@@ -47,29 +47,27 @@ bot:
   allow_gc: true
 
   # Whether the bot should respond to mentions/replies in servers
-  allow_server: true
+  allow_server: false
 
   # Realistic Typing
   realistic_typing: true
 
   # Whether to wait and collect multiple messages before responding
-  batch_messages: true 
+  batch_messages: true
 
   # Time before responding
   batch_wait_times:
-    - time: 20
-      weight: 30
-    - time: 40
-      weight: 35
-    - time: 90
-      weight: 22
-    - time: 600
-      weight: 10
+    - time: 0
+      weight: 100
+    - time: 2
+      weight: 0
+    - time: 3
+      weight: 0
     - time: 1600
-      weight: 3
+      weight: 0
 
   # Anti-detection settings
-  ignore_chance: 0.08       # Chance to ignore a message
+  ignore_chance: 0.999      # Chance to ignore a message
   typo_chance: 0.05         # Chance of a typo per message
 
   # Priority prefix to bypass batch wait times
@@ -77,7 +75,7 @@ bot:
 
   # Whether the bot should keep replying to people, even if there's no trigger
   hold_conversation: true
-  
+
   # Anti Age Ban Measures
   anti_age_ban: false
 
@@ -85,20 +83,38 @@ bot:
   disable_mentions: false
 
   # Whether the bot should read/fetch users' profile bios for AI context
-  read_bios: true
+  read_bios: false
 
   # Whether a matched trigger word always responds, bypassing ignore_chance
-  trigger_bypasses_ignore: true
+  trigger_bypasses_ignore: false
 
   # Whether a real @mention always responds, bypassing ignore_chance
   mention_bypasses_ignore: true
+
+  # Whether to enforce a random gap between replies to different users.
+  global_cooldown_enabled: false
+  # Range (seconds) for that gap, only used when the toggle above is true.
+  global_cooldown_min: 45
+  global_cooldown_max: 120
+
+  # How long to keep waiting for a follow-up message.
+  batch_tail_wait_min: 0.5
+  batch_tail_wait_max: 1.0
+
+  # Simulated "reading" delay before the bot starts typing, per channel type.
+  read_delay_dm_min: 1.5
+  read_delay_dm_max: 3.5
+  read_delay_group_min: 0.5
+  read_delay_group_max: 1.0
+  read_delay_server_min: 2.0
+  read_delay_server_max: 4.5
 
   # Whether the bot should ping on replies
   reply_ping: true
 
   # --- Mood system ---
   mood:
-    enabled: true
+    enabled: false
     shift_interval_min: 1800   # 30 minutes
     shift_interval_max: 3600   # 60 minutes
     moods:
@@ -108,7 +124,7 @@ bot:
       tired: "You're tired. Low energy, shorter replies, less enthusiasm."
       annoyed: "You're mildly annoyed. Be blunt and less patient, but not rude."
       flirty: "Be flirty and a bit more suggestive than usual."
-      
+
   # --- Random status loop ---
   status:
     enabled: true
@@ -196,7 +212,7 @@ discord:
 # ── Snapchat Platform ──────────────────────────────────────────────────────────
 snapchat:
   # Set to true to enable the Snapchat platform alongside Discord
-  enabled: true
+  enabled: false
 
   # How often (ms) the Node runner polls visible chats for new messages
   poll_interval_ms: 8000
