@@ -1764,7 +1764,18 @@ _PICTURE_REQUEST_PATTERNS = [re.compile(p, re.IGNORECASE) for p in [
 
 
 def _is_picture_request(text: str) -> bool:
-    """Detect if the user is asking for a picture/selfie of the bot."""
+    """Detect if the user is asking for a picture/selfie of the bot.
+
+    Only ever called on messages that already cleared is_trigger_message()
+    (mention/reply/trigger word/DM/ongoing conversation) — i.e. the message
+    is already directed at the bot. Because of that, a bare keyword match is
+    safe here: it won't fire on unrelated "pic" mentions elsewhere in a
+    channel, only on unrelated "pic" mentions within messages already aimed
+    at the bot, which is a much narrower and more tolerable false-positive
+    surface.
+    """
+    if re.search(r"\b(pics?|pictures?|photos?|selfies?)\b", text, re.IGNORECASE):
+        return True
     return any(p.search(text) for p in _PICTURE_REQUEST_PATTERNS)
 
 
