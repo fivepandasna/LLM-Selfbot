@@ -1371,6 +1371,28 @@ async def _tg_ipc_loop():
                         log_error("image_analyse", str(_ia_e))
                         _write_result(cmd_id, {"ok": False, "reason": str(_ia_e)})
 
+                # ── image_setdesc ────────────────────────────────────────────
+                elif cmd == "image_setdesc":
+                    from utils.helpers import resource_path as _rp_isd
+                    from utils.db import add_picture_description as _apd_isd
+                    _isd_folder = _rp_isd("config/pictures")
+                    _isd_exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+                    _isd_name = payload.get("name", "")
+                    _isd_desc = (payload.get("description") or "").strip()
+                    _isd_files = sorted([f for f in os.listdir(_isd_folder) if os.path.splitext(f)[1].lower() in _isd_exts]) if os.path.exists(_isd_folder) else []
+                    if _isd_name.isdigit():
+                        _isd_matches = [f for f in _isd_files if os.path.splitext(f)[0] == f"IMG_{_isd_name}"]
+                        _isd_name = _isd_matches[0] if _isd_matches else _isd_name
+                    _isd_path = os.path.join(_isd_folder, _isd_name)
+                    if not _isd_desc:
+                        _write_result(cmd_id, {"ok": False, "reason": "Description can't be empty."})
+                    elif not os.path.exists(_isd_path):
+                        _write_result(cmd_id, {"ok": False, "reason": f"Image `{_isd_name}` not found."})
+                    else:
+                        _apd_isd(_isd_name, _isd_desc)
+                        log_system(f"Description manually set for {_isd_name}: {_isd_desc[:80]}")
+                        _write_result(cmd_id, {"ok": True, "name": _isd_name, "description": _isd_desc})
+
                 # ── image_delete ──────────────────────────────────────────────
                 elif cmd == "image_delete":
                     from utils.helpers import resource_path as _rp_img
@@ -1868,15 +1890,21 @@ async def generate_response_and_reply(message, prompt, history, image_url=None, 
 
     pics_cfg = config["bot"].get("pictures") or {}
     _available_pics = _get_random_picture() if pics_cfg.get("enabled", True) and _is_picture_request(prompt) else None
-    _peek_desc = _available_pics[0][2] if _available_pics else ""
+    _chosen_pic_idx = None
     if _available_pics:
+        _pic_list_str = "\n".join(f"{i}: {desc}" for i, (_t, _p, desc) in enumerate(_available_pics))
         enriched_instructions += (
             "\n\n[IMPORTANT: You ARE sending the user a photo of yourself RIGHT NOW in this very reply. "
-            + (f"The photo shows: {_peek_desc} " if _peek_desc else "")
-            + "The image is already attached and being sent. "
+            "The image is already attached and being sent. "
             "NEVER say 'maybe later', 'not right now', 'later', 'next time', 'maybe another time', or anything that implies you are NOT sending a photo — you already are. "
             "Do NOT describe or caption the photo. "
-            "Just react casually like a real person who just hit send on a selfie — short, natural, confident.]"
+            "Just react casually like a real person who just hit send on a selfie — short, natural, confident.\n"
+            "Here are the photos you could be sending, pick whichever best fits what was asked for "
+            "(e.g. if they asked for a specific pose, outfit, or setting, match that):\n"
+            f"{_pic_list_str}\n"
+            "End your reply on its own new line with exactly: [[PIC:N]] where N is the number of the "
+            "photo you picked. If none fit better than any other, just pick 0. This tag will be removed "
+            "before the user sees your message — never mention it or the numbering in your visible reply.]"
         )
 
     late_opener = ""
@@ -2047,6 +2075,21 @@ async def generate_response_and_reply(message, prompt, history, image_url=None, 
 
     response = strip_meta(response).replace("—", "").replace("–", "")
 
+    if _available_pics:
+        _pic_tag_match = re.search(r"\[\[PIC:(\d+)\]\]\s*$", response)
+        if _pic_tag_match:
+            try:
+                _idx = int(_pic_tag_match.group(1))
+                if 0 <= _idx < len(_available_pics):
+                    _chosen_pic_idx = _idx
+            except ValueError:
+                pass
+            response = response[:_pic_tag_match.start()].rstrip()
+        else:
+            # Tag missing or not at the end (model didn't follow instructions) —
+            # strip any stray occurrence and fall back to random selection.
+            response = re.sub(r"\[\[PIC:\d+\]\]", "", response).strip()
+
     tts_cfg = config["bot"].get("tts") or {}
     if tts_cfg.get("enabled", True) and is_tts_request(prompt):
         try:
@@ -2109,7 +2152,14 @@ async def generate_response_and_reply(message, prompt, history, image_url=None, 
             if not available:
                 bot.sent_pictures[uid] = set()
                 available = all_pics
-            pic_type, pic_value, _pic_desc = random.choice(available)
+            # Prefer the AI's chosen picture if it's still eligible (i.e. hasn't
+            # already been sent to this user); otherwise fall back to random.
+            _chosen_entry = None
+            if _chosen_pic_idx is not None and 0 <= _chosen_pic_idx < len(all_pics):
+                _candidate = all_pics[_chosen_pic_idx]
+                if _candidate in available:
+                    _chosen_entry = _candidate
+            pic_type, pic_value, _pic_desc = _chosen_entry or random.choice(available)
             bot.sent_pictures.setdefault(uid, set()).add(pic_value)
             try:
                 if bot.realistic_typing:
@@ -2367,7 +2417,8 @@ async def on_message(message):
                                     break
 
                         # Only actually attempt to solve if we found real evidence
-                        # this is a captcha (keyword match or embed label).
+                        # this is a captcha (keyword match or embed label). Without
+                        # that, this would fire on every single image posted.
                         if not _captcha_label:
                             continue
 
