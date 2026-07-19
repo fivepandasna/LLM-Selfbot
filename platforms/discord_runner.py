@@ -2165,7 +2165,7 @@ async def generate_response_and_reply(message, prompt, history, image_url=None, 
             uid = message.author.id
             last_sent = bot.last_sent_picture.get(uid)
             # Only exclude the single most-recently-sent picture (no consecutive
-            # repeats), not the user's whole history — earlier pictures can
+            # repeats), not the user's whole history so that earlier pictures can
             # come back around. Falls back to the full list if there's only
             # one picture total (nothing else to pick from).
             available = [p for p in all_pics if p[1] != last_sent] or all_pics
@@ -2176,7 +2176,14 @@ async def generate_response_and_reply(message, prompt, history, image_url=None, 
                 _candidate = all_pics[_chosen_pic_idx]
                 if _candidate in available:
                     _chosen_entry = _candidate
+                else:
+                    log_system(
+                        f"[PIC] AI's pick #{_chosen_pic_idx} was the same as the last picture "
+                        f"sent to this user — overriding with a random pick instead"
+                    )
             pic_type, pic_value, _pic_desc = _chosen_entry or random.choice(available)
+            if not _chosen_entry and _chosen_pic_idx is not None:
+                log_system(f"[PIC] Sent random fallback instead: {_pic_desc[:60]}")
             bot.last_sent_picture[uid] = pic_value
             try:
                 if bot.realistic_typing:
