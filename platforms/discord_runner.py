@@ -1358,7 +1358,7 @@ async def _tg_ipc_loop():
                             messages=[{
                                 "role": "user",
                                 "content": [
-                                    {"type": "text", "text": "Describe this image in full detail exactly as you see it. Include all visible text, objects, people, colors, layout, and context."},
+                                    {"type": "text", "text": "Describe this photo in 1-2 concise sentences — focus on pose, outfit, setting, and any distinctive visual details someone might specifically ask for. Keep it brief, no more than ~40 words."},
                                     {"type": "image_url", "image_url": {"url": _ia_data_url}},
                                 ],
                             }],
